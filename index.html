@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gym Tracker + AI Coach</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #22c55e;
+      --accent-dark: #16a34a;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      padding-bottom: 84px;
+    }
+    h1 { font-size: 1.4rem; margin: 0 0 12px; }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      padding: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #052e16;
+      border-color: var(--accent);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      margin-bottom: 10px;
+      font-size: 0.95rem;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #052e16;
+      font-weight: 700;
+      font-size: 0.98rem;
+      cursor: pointer;
+    }
+    .btn:active { background: var(--accent-dark); }
+    .btn-secondary {
+      background: #334155;
+      color: var(--text);
+      margin-top: 6px;
+    }
+    .timer-display {
+      font-size: 3rem;
+      font-weight: 800;
+      text-align: center;
+      margin: 12px 0;
+      color: var(--accent);
+    }
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .set-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .set-item:last-child { border-bottom: none; }
+    .small { font-size: 0.85rem; color: var(--muted); }
+    .del-btn {
+      background: #ef4444;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    .ai-box {
+      white-space: pre-wrap;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 120px;
+      line-height: 1.5;
+      font-size: 0.92rem;
+    }
+    .video-links {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .yt-link {
+      display: block;
+      text-decoration: none;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: #86efac;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <h1>💪 Gym Tracker + AI Coach</h1>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('workout', this)">Workout</button>
+    <button class="tab-btn" onclick="switchTab('timer', this)">Timer</button>
+    <button class="tab-btn" onclick="switchTab('ai', this)">AI Coach</button>
+  </div>
+
+  <!-- WORKOUT TAB -->
+  <div id="workout" class="panel active">
+    <div class="card">
+      <label>Exercise Name</label>
+      <input id="exercise" type="text" placeholder="e.g., Bench Press, Squat, Lat Pulldown" />
+
+      <div class="row">
+        <div>
+          <label>Weight (kg)</label>
+          <input id="weight" type="number" step="0.5" placeholder="60" />
+        </div>
+        <div>
+          <label>Reps</label>
+          <input id="reps" type="number" placeholder="10" />
+        </div>
+      </div>
+
+      <button class="btn" onclick="addSet()">+ Log Set</button>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong>Logged Sets</strong>
+        <button class="del-btn" onclick="clearSets()">Clear All</button>
+      </div>
+      <div id="setsList" class="small">No sets logged yet.</div>
+    </div>
+  </div>
+
+  <!-- TIMER TAB -->
+  <div id="timer" class="panel">
+    <div class="card">
+      <strong>Rest Timer</strong>
+      <div class="timer-display" id="timerDisplay">01:30</div>
+      <div class="preset-row">
+        <button class="btn btn-secondary" onclick="setTimer(60)">60s</button>
+        <button class="btn btn-secondary" onclick="setTimer(90)">90s</button>
+        <button class="btn btn-secondary" onclick="setTimer(120)">2m</button>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="startTimer()">Start</button>
+        <button class="btn btn-secondary" onclick="stopTimer()">Pause / Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI COACH TAB -->
+  <div id="ai" class="panel">
+    <div class="card">
+      <label>Gemini API Key (Saved on your phone)</label>
+      <input id="apiKey" type="password" placeholder="Paste key from aistudio.google.com" onchange="saveApiKey()" />
+
+      <div class="row-3">
+        <div>
+          <label>Level</label>
+          <select id="userLevel" onchange="saveProfile()">
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+        <div>
+          <label>Goal</label>
+          <select id="userGoal" onchange="saveProfile()">
+            <option value="Muscle Gain">Muscle Gain</option>
+            <option value="Fat Loss">Fat Loss</option>
+            <option value="Strength">Strength</option>
+          </select>
+        </div>
+        <div>
+          <label>Gear</label>
+          <select id="userGear" onchange="saveProfile()">
+            <option value="Full Gym">Full Gym</option>
+            <option value="Dumbbells Only">Dumbbells</option>
+            <option value="Home / Bodyweight">Home</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Exercise Name or Question (No confusion!)</label>
+      <textarea id="aiPrompt" rows="2" placeholder="Type any exercise name (e.g., Bulgarian Split Squat, RDL) to decode it + get form tips, or ask for a workout."></textarea>
+
+      <button class="btn" onclick="askCoach()">Generate Plan / Form Guide</button>
+      <div class="row" style="margin-top:6px;">
+        <button class="btn btn-secondary" onclick="explainExercise()">Decode Exercise & Form</button>
+        <button class="btn btn-secondary" onclick="analyzeLoggedSets()">Review Logged Sets</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>AI Coach Guide</strong>
+      <div id="aiOutput" class="ai-box small" style="margin-top:8px;">Select Level, Goal, and Gear above—or type any confusing exercise name and tap "Decode Exercise & Form".</div>
+      <div id="videoLinks" class="video-links"></div>
+    </div>
+  </div>
+
+  <script>
+    const SETS_KEY = "gym_sets_v1";
+    const API_KEY_STORAGE = "gemini_api_key_v1";
+    const PROFILE_STORAGE = "gym_profile_v1";
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(tabId).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    function getSets() {
+      return JSON.parse(localStorage.getItem(SETS_KEY) || "[]");
+    }
+
+    function saveSets(sets) {
+      localStorage.setItem(SETS_KEY, JSON.stringify(sets));
+      renderSets();
+    }
+
+    function addSet() {
+      const exercise = document.getElementById("exercise").value.trim();
+      const weight = document.getElementById("weight").value;
+      const reps = document.getElementById("reps").value;
+      if (!exercise || !weight || !reps) {
+        alert("Please enter exercise, weight, and reps.");
+        return;
+      }
+      const sets = getSets();
+      sets.unshift({
+        id: Date.now(),
+        exercise,
+        weight,
+        reps,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      saveSets(sets);
+      document.getElementById("weight").value = "";
+      document.getElementById("reps").value = "";
+    }
+
+    function deleteSet(id) {
+      saveSets(getSets().filter(s => s.id !== id));
+    }
+
+    function clearSets() {
+      if (confirm("Delete all logged sets?")) saveSets([]);
+    }
+
+    function renderSets() {
+      const sets = getSets();
+      const container = document.getElementById("setsList");
+      if (!sets.length) {
+        container.innerHTML = '<div class="small">No sets logged yet.</div>';
+        return;
+      }
+      container.innerHTML = sets.map(s => `
+        <div class="set-item">
+          <div>
+            <div><strong>${s.exercise}</strong></div>
+            <div class="small">${s.weight} kg × ${s.reps} reps • ${s.time}</div>
+          </div>
+          <button class="del-btn" onclick="deleteSet(${s.id})">✕</button>
+        </div>
+      `).join("");
+    }
+
+    // Timer logic
+    let remaining = 90;
+    let intervalId = null;
+
+    function updateTimerText() {
+      const m = String(Math.floor(remaining / 60)).padStart(2, "0");
+      const s = String(remaining % 60).padStart(2, "0");
+      document.getElementById("timerDisplay").textContent = `${m}:${s}`;
+    }
+
+    function setTimer(sec) {
+      stopTimer();
+      remaining = sec;
+      updateTimerText();
+    }
+
+    function startTimer() {
+      if (intervalId) return;
+      intervalId = setInterval(() => {
+        if (remaining > 0) {
+          remaining--;
+          updateTimerText();
+        } else {
+          stopTimer();
+          if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+          alert("Rest time over! Next set!");
+          remaining = 90;
+          updateTimerText();
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(intervalId);
+      intervalId = null;
+    }
+
+    // Profile & Gemini AI logic
+    function saveApiKey() {
+      localStorage.setItem(API_KEY_STORAGE, document.getElementById("apiKey").value.trim());
+    }
+
+    function saveProfile() {
+      const profile = {
+        level: document.getElementById("userLevel").value,
+        goal: document.getElementById("userGoal").value,
+        gear: document.getElementById("userGear").value
+      };
+      localStorage.setItem(PROFILE_STORAGE, JSON.stringify(profile));
+      return profile;
+    }
+
+    function getProfile() {
+      return JSON.parse(localStorage.getItem(PROFILE_STORAGE) || '{"level":"Beginner","goal":"Muscle Gain","gear":"Full Gym"}');
+    }
+
+    function renderVideoSearchLinks(queryText) {
+      const container = document.getElementById("videoLinks");
+      if (!queryText) {
+        container.innerHTML = "";
+        return;
+      }
+      const clean = queryText.replace(/[^a-zA-Z0-9\s]/g, " ").trim().split(/\s+/).slice(0, 5).join(" ");
+      const formUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(clean + " proper form tutorial")}`;
+      const beginnerUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(clean + " beginner mistakes how to do")}`;
+      container.innerHTML = `
+        <a class="yt-link" target="_blank" rel="noopener" href="${formUrl}">▶ Watch Proper Form Video: ${clean}</a>
+        <a class="yt-link" target="_blank" rel="noopener" href="${beginnerUrl}">▶ Watch Beginner Mistakes Guide: ${clean}</a>
+      `;
+    }
+
+    function explainExercise() {
+      const raw = document.getElementById("aiPrompt").value.trim();
+      if (!raw) {
+        alert("Type an exercise name first (for example: RDL or Bulgarian Split Squat).");
+        return;
+      }
+      const profile = saveProfile();
+      document.getElementById("aiPrompt").value =
+        `Explain the exercise "${raw}" for a ${profile.level} with goal "${profile.goal}" using "${profile.gear}". ` +
+        `1) Plain-English meaning (no confusing gym jargon or abbreviations without spelling them out). ` +
+        `2) Main muscles worked & setup. ` +
+        `3) Step-by-step form cues & top 3 beginner mistakes to fix. ` +
+        `4) Easier beginner alternative if too hard.`;
+      askCoach(raw);
+    }
+
+    function analyzeLoggedSets() {
+      const sets = getSets();
+      if (!sets.length) {
+        alert("Log at least one set first!");
+        return;
+      }
+      const profile = saveProfile();
+      const summary = sets.slice(0, 15).map(s => `${s.exercise}: ${s.weight}kg x ${s.reps}`).join(", ");
+      document.getElementById("aiPrompt").value =
+        `User profile: ${profile.level}, Goal: ${profile.goal}, Gear: ${profile.gear}. ` +
+        `Review these logged sets, spot form/fatigue risks for their level, and give clear next-session targets: ${summary}`;
+      askCoach(sets[0].exercise);
+    }
+
+    async function askCoach(videoTopicOverride = "") {
+      const apiKey = document.getElementById("apiKey").value.trim() || localStorage.getItem(API_KEY_STORAGE) || "";
+      const prompt = document.getElementById("aiPrompt").value.trim();
+      const profile = saveProfile();
+      const out = document.getElementById("aiOutput");
+
+      if (!apiKey) {
+        out.textContent = "Please paste your Gemini API key above first.";
+        return;
+      }
+      if (!prompt) {
+        out.textContent = "Please enter an exercise name or workout request.";
+        return;
+      }
+
+      const systemInstruction =
+        `You are a supportive personal gym coach for a ${profile.level} user aiming for ${profile.goal} with ${profile.gear}. ` +
+        `Rules: (1) Never leave exercise names confusing—always state the plain-English movement and target muscle right next to any exercise name. ` +
+        `(2) For beginners, include clear step-by-step form cues, common mistakes to avoid, and a simpler swap if needed. ` +
+        `(3) Keep formatting clean, short, and easy to read on a mobile screen.`;
+
+      const finalPrompt = `${systemInstruction}\n\nUser request: ${prompt}`;
+      out.textContent = "Designing your personalized guide...";
+      renderVideoSearchLinks(videoTopicOverride || prompt);
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: finalPrompt }] }]
+            })
+          }
+        );
+        const data = await res.json();
+        if (!res.ok) {
+          out.textContent = `API Error: ${data.error?.message || res.statusText}`;
+          return;
+        }
+        out.textContent = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response received.";
+      } catch (err) {
+        out.textContent = `Network error: ${err.message}`;
+      }
+    }
+
+    // Init
+    const savedProfile = getProfile();
+    document.getElementById("userLevel").value = savedProfile.level;
+    document.getElementById("userGoal").value = savedProfile.goal;
+    document.getElementById("userGear").value = savedProfile.gear;
+    document.getElementById("apiKey").value = localStorage.getItem(API_KEY_STORAGE) || "";
+    renderSets();
+    updateTimerText();
+  </script>
+</body>
+</html>
